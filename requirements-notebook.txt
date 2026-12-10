@@ -1,0 +1,4 @@
+numpy>=1.24
+matplotlib
+pillow>=10.0
+jupyterlab

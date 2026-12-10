@@ -2,18 +2,20 @@ import math
 
 import numpy as np
 
-import config as cfg
-
-
 class QuadrotorSim:
     """Planar plant with two bounded rotors and fixed-step RK4 integration."""
 
-    def __init__(self):
-        self.state = np.array(cfg.INITIAL_STATE, dtype=float)
+    def __init__(self, settings=None):
+        if settings is None:
+            import config as settings
+
+        self.settings = settings
+        self.state = np.array(settings.INITIAL_STATE, dtype=float)
         self.applied_thrust = 0.0
         self.applied_torque = 0.0
 
     def dynamics(self, state, thrust, torque):
+        cfg = self.settings
         _, _, vx, vy, theta, omega = state
         return np.array([
             vx, vy,
@@ -22,13 +24,16 @@ class QuadrotorSim:
             omega, torque / cfg.INERTIA,
         ])
 
-    def step(self, thrust_command, torque_command):
-        rotor_1 = np.clip((thrust_command + torque_command / cfg.ARM) / 2, 0, cfg.MAX_ROTOR_THRUST)
-        rotor_2 = np.clip((thrust_command - torque_command / cfg.ARM) / 2, 0, cfg.MAX_ROTOR_THRUST)
+    def step(self, thrust_command, torque_command, dt=None):
+        cfg = self.settings
+        differential_thrust = torque_command / cfg.ARM
+        rotor_1 = min(max((thrust_command + differential_thrust) / 2, 0), cfg.MAX_ROTOR_THRUST)
+        rotor_2 = min(max((thrust_command - differential_thrust) / 2, 0), cfg.MAX_ROTOR_THRUST)
         self.applied_thrust = rotor_1 + rotor_2
         self.applied_torque = cfg.ARM * (rotor_1 - rotor_2)
 
-        h, s = cfg.DT, self.state
+        h = cfg.DT if dt is None else dt
+        s = self.state
         f = self.dynamics
         k1 = f(s, self.applied_thrust, self.applied_torque)
         k2 = f(s + h * k1 / 2, self.applied_thrust, self.applied_torque)

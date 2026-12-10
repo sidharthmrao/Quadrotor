@@ -9,22 +9,8 @@ import pygame
 from PIL import Image
 
 import config as cfg
-from attitude_controller import AttitudeController
-from cartesian_controller import CartesianController
+from control_loop import ControlLoop
 from quadrotor_sim import QuadrotorSim
-
-# Controller cascade
-POSITION = CartesianController(cfg.MASS, cfg.POSITION_KP, cfg.POSITION_KD)
-ATTITUDE = AttitudeController(cfg.MASS, cfg.GRAVITY, cfg.ANGLE_KP, cfg.ANGLE_KD)
-
-
-def control(state, reference_offset, t):
-    """Pass the desired net force for the current reference to the attitude controller."""
-    q, dq = state[:2], state[2:4]
-    theta, dtheta = state[4:6]
-    f_d = POSITION.f_d(q, dq, cfg.q_d(t) + reference_offset, cfg.dq_d(t), cfg.ddq_d, t)
-    return ATTITUDE.command(f_d, theta, dtheta)
-
 
 # Coordinate conversion and drawing
 COLORS = {
@@ -113,12 +99,15 @@ class Sample(NamedTuple):
     y: float
     desired_thrust: float | None
     thrust: float | None
+    desired_torque: float | None
+    torque: float | None
 
 
-def sample(sim, reference_offset, time, commanded_thrust=None):
-    desired_angle, _, _ = control(sim.state, reference_offset, time)
+def sample(sim, reference_offset, time, desired_angle, commanded_thrust=None,
+           commanded_torque=None):
     x_d, y_d = cfg.q_d(time) + reference_offset
     applied_thrust = None if commanded_thrust is None else sim.applied_thrust
+    applied_torque = None if commanded_torque is None else sim.applied_torque
     return Sample(
         time,
         desired_angle,
@@ -129,6 +118,8 @@ def sample(sim, reference_offset, time, commanded_thrust=None):
         sim.state[1],
         commanded_thrust,
         applied_thrust,
+        commanded_torque,
+        applied_torque,
     )
 
 
@@ -181,7 +172,8 @@ def draw_plot(
         if angle:
             label = f"{math.degrees(value):.0f}"
         else:
-            label = f"{value:.2f}" if centered else f"{value:.1f}"
+            precision = 2 if centered or upper - lower < 1 else 1
+            label = f"{value:.{precision}f}"
         screen.blit(font.render(label, True, (160, 171, 187)), (panel.left + 3, y - 8))
     screen.blit(
         font.render("time (s)", True, (160, 171, 187)),
@@ -201,14 +193,15 @@ def draw_plot(
 def draw_graphs(screen, font, history):
     width = (cfg.SIZE[0] - 60) // 2
     gap = 10
-    height = (cfg.SIZE[1] - cfg.SIM_HEIGHT - 5 * gap) // 4
     times = [point.time for point in history]
     rows = [
         ("X position", "m", "reference_x", "x", "reference", COLORS["target"]),
         ("Y position", "m", "reference_y", "y", "reference", COLORS["target"]),
         ("Angle", "deg", "desired_angle", "angle", "desired", COLORS["desired angle"]),
         ("Thrust", "N", "desired_thrust", "thrust", "commanded", COLORS["desired angle"]),
+        ("Torque", "N·m", "desired_torque", "torque", "commanded", COLORS["desired angle"]),
     ]
+    height = (cfg.SIZE[1] - cfg.SIM_HEIGHT - (len(rows) + 1) * gap) // len(rows)
     for row, (title, unit, reference, actual, label, color) in enumerate(rows):
         top = cfg.SIM_HEIGHT + gap + row * (height + gap)
         tracking_panel = pygame.Rect(20, top, width, height)
@@ -262,7 +255,8 @@ def main():
     pygame.display.set_caption("Planar quadrotor")
     font = pygame.font.SysFont(None, 18)
     clock = pygame.time.Clock()
-    sim = QuadrotorSim()
+    sim = QuadrotorSim(cfg)
+    controller = ControlLoop(cfg)
     reference_offset = np.zeros(2)
     reference_path = reference_path_pixels(reference_offset)
     elapsed = 0.0
@@ -271,9 +265,11 @@ def main():
     frames = []
     recording = True
     reference_time = 0.0
+    force_command = controller.cartesian_command(sim.state, reference_offset, reference_time)
+    desired_angle = controller.attitude.desired_angle(force_command[0], sim.state[4])
     next_graph_sample = 1 / cfg.GRAPH_FPS
     history = deque(
-        [sample(sim, reference_offset, 0.0)],
+        [sample(sim, reference_offset, 0.0, desired_angle)],
         maxlen=round(cfg.GRAPH_SECONDS * cfg.GRAPH_FPS) + 1,
     )
     running = True
@@ -296,20 +292,24 @@ def main():
                     record_time = next_frame = 0.0
                     recording = True
                     reference_time = 0.0
+                    force_command = controller.cartesian_command(sim.state, reference_offset, reference_time)
+                    desired_angle = controller.attitude.desired_angle(force_command[0], sim.state[4])
                     next_graph_sample = 1 / cfg.GRAPH_FPS
                     history.clear()
-                    history.append(sample(sim, reference_offset, 0.0))
+                    history.append(sample(sim, reference_offset, 0.0, desired_angle))
             while elapsed >= cfg.DT:
-                _, torque, thrust = control(sim.state, reference_offset, reference_time)
-                sim.step(thrust, torque)
+                thrust, torque = controller.advance_cartesian_step(sim, force_command)
                 elapsed -= cfg.DT
                 reference_time += cfg.DT
+                force_command = controller.cartesian_command(sim.state, reference_offset, reference_time)
+                desired_angle = controller.attitude.desired_angle(force_command[0], sim.state[4])
                 if reference_time >= next_graph_sample:
-                    history.append(sample(sim, reference_offset, reference_time, thrust))
+                    history.append(
+                        sample(sim, reference_offset, reference_time, desired_angle, thrust, torque)
+                    )
                     next_graph_sample += 1 / cfg.GRAPH_FPS
                 if recording:
                     record_time += cfg.DT
-            desired_angle, _, _ = control(sim.state, reference_offset, reference_time)
             target = cfg.q_d(reference_time) + reference_offset
             draw(screen, font, sim, target, reference_path, desired_angle, history)
             if recording:

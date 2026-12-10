@@ -12,7 +12,7 @@ GRAVITY = 9.81  # m/s^2
 MAX_ROTOR_THRUST = 12.0  # N per rotor
 
 # Cartesian position controller
-POSITION_KP = 4.0
+POSITION_KP = 8.0
 POSITION_KD = 2.0
 
 # Attitude controller
@@ -20,14 +20,15 @@ ANGLE_KP = 3.0
 ANGLE_KD = 0.5
 
 # Simulation and initial conditions
-DT = 1 / 120
+DT = 1 / 120  # Cartesian update interval (s)
+ATTITUDE_STEPS_PER_CARTESIAN = 100
 INITIAL_STATE = (0, 0, 0, 0, 0, 0)  # x, y, vx, vy, theta, omega
 
 # Figure eight reference trajectory
 REFERENCE_CENTER = (2, 1)  # m
 REFERENCE_X_AMPLITUDE = 2.25  # m
 REFERENCE_Y_AMPLITUDE = 0.9  # m
-REFERENCE_PERIOD = 8.0  # s for both lobes
+REFERENCE_PERIOD = 3.0  # s for both lobes
 
 
 def q_d(t):
@@ -65,9 +66,33 @@ def ddq_d(t):
     )
 
 
+def dddq_d(t):
+    """Third derivative of the reference position (jerk)."""
+    omega = math.tau / REFERENCE_PERIOD
+    phase = omega * t
+    return omega**3 * np.array(
+        [
+            -REFERENCE_X_AMPLITUDE * math.sin(phase),
+            -8 * REFERENCE_Y_AMPLITUDE * math.cos(2 * phase),
+        ]
+    )
+
+
+def ddddq_d(t):
+    """Fourth derivative of the reference position (snap)."""
+    omega = math.tau / REFERENCE_PERIOD
+    phase = omega * t
+    return omega**4 * np.array(
+        [
+            -REFERENCE_X_AMPLITUDE * math.cos(phase),
+            16 * REFERENCE_Y_AMPLITUDE * math.sin(2 * phase),
+        ]
+    )
+
+
 # Display
 SIZE = (1100, 1040)
-SIM_HEIGHT = 660
+SIM_HEIGHT = 480
 PIXELS_PER_METER = 80
 
 # Graphs
