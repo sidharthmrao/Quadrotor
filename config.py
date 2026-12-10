@@ -66,30 +66,6 @@ def ddq_d(t):
     )
 
 
-def dddq_d(t):
-    """Third derivative of the reference position (jerk)."""
-    omega = math.tau / REFERENCE_PERIOD
-    phase = omega * t
-    return omega**3 * np.array(
-        [
-            -REFERENCE_X_AMPLITUDE * math.sin(phase),
-            -8 * REFERENCE_Y_AMPLITUDE * math.cos(2 * phase),
-        ]
-    )
-
-
-def ddddq_d(t):
-    """Fourth derivative of the reference position (snap)."""
-    omega = math.tau / REFERENCE_PERIOD
-    phase = omega * t
-    return omega**4 * np.array(
-        [
-            -REFERENCE_X_AMPLITUDE * math.cos(phase),
-            16 * REFERENCE_Y_AMPLITUDE * math.sin(2 * phase),
-        ]
-    )
-
-
 # Display
 SIZE = (1100, 1040)
 SIM_HEIGHT = 480

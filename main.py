@@ -266,7 +266,7 @@ def main():
     recording = True
     reference_time = 0.0
     force_command = controller.cartesian_command(sim.state, reference_offset, reference_time)
-    desired_angle = controller.attitude.desired_angle(force_command[0], sim.state[4])
+    desired_angle = controller.attitude.desired_angle(force_command, sim.state[4])
     next_graph_sample = 1 / cfg.GRAPH_FPS
     history = deque(
         [sample(sim, reference_offset, 0.0, desired_angle)],
@@ -293,7 +293,7 @@ def main():
                     recording = True
                     reference_time = 0.0
                     force_command = controller.cartesian_command(sim.state, reference_offset, reference_time)
-                    desired_angle = controller.attitude.desired_angle(force_command[0], sim.state[4])
+                    desired_angle = controller.attitude.desired_angle(force_command, sim.state[4])
                     next_graph_sample = 1 / cfg.GRAPH_FPS
                     history.clear()
                     history.append(sample(sim, reference_offset, 0.0, desired_angle))
@@ -302,7 +302,7 @@ def main():
                 elapsed -= cfg.DT
                 reference_time += cfg.DT
                 force_command = controller.cartesian_command(sim.state, reference_offset, reference_time)
-                desired_angle = controller.attitude.desired_angle(force_command[0], sim.state[4])
+                desired_angle = controller.attitude.desired_angle(force_command, sim.state[4])
                 if reference_time >= next_graph_sample:
                     history.append(
                         sample(sim, reference_offset, reference_time, desired_angle, thrust, torque)

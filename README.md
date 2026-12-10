@@ -9,11 +9,11 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Edit `REFERENCE_CENTER`, `REFERENCE_X_AMPLITUDE`, `REFERENCE_Y_AMPLITUDE`, and `REFERENCE_PERIOD` in `config.py` to change the figure eight. The functions `q_d(t)` through `ddddq_d(t)` define the reference position and its first four derivatives. The Cartesian controller uses acceleration feedforward and position and velocity feedback to compute the desired net force. The cascade differentiates that command twice using the nominal, unsaturated plant. The attitude controller adds gravity compensation, computes the desired attitude and its derivatives, and commands torque using angular acceleration feedforward and angle and angular velocity error feedback. The simulation applies bounded rotor thrusts and integrates the nonlinear plant. World `y` points upward.
+Edit `REFERENCE_CENTER`, `REFERENCE_X_AMPLITUDE`, `REFERENCE_Y_AMPLITUDE`, and `REFERENCE_PERIOD` in `config.py` to change the figure eight. The functions `q_d(t)`, `dq_d(t)`, and `ddq_d(t)` define the reference position, velocity, and acceleration. The Cartesian controller uses acceleration feedforward and position and velocity feedback to compute the desired net force. The attitude controller adds gravity compensation, gets the desired angle from the thrust direction, and commands torque using angle error and angular rate feedback. The simulation applies bounded rotor thrusts and integrates the nonlinear plant. World `y` points upward.
 
 The model follows the [planar quadrotor equations](https://underactuated.mit.edu/acrobot.html#section3) and the [Euclidean particle tracking example (slide 6)](https://geodesic.mae.cornell.edu/files/CDC_2024.pdf).
 
-The Cartesian controller updates once every `DT` (120 Hz by default). Each interval contains `ATTITUDE_STEPS_PER_CARTESIAN` attitude and physics updates (100 by default, or 12 kHz). Between Cartesian updates, the attitude controller uses a quadratic prediction from the latest force command and its first two derivatives.
+The Cartesian controller updates once every `DT` (120 Hz by default). Each interval contains `ATTITUDE_STEPS_PER_CARTESIAN` attitude and physics updates (100 by default, or 12 kHz). Between Cartesian updates, the attitude controller holds the latest thrust vector.
 
 ## Jupyter notebook
 

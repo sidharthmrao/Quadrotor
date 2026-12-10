@@ -19,11 +19,3 @@ class CartesianController:
         e = q - q_d
         de = dq - dq_d
         return self.m * ddq_d(t) - self.k_p * e - self.k_d * de
-
-    def df_d(self, de, dde, dddq_d):
-        """Generate the force derivative given velocity error, acceleration error, and reference jerk."""
-        return self.m * dddq_d - self.k_p * de - self.k_d * dde
-
-    def ddf_d(self, dde, ddde, ddddq_d):
-        """Generate the second force derivative given acceleration error, jerk error, and reference snap."""
-        return self.m * ddddq_d - self.k_p * dde - self.k_d * ddde
