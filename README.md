@@ -38,3 +38,6 @@ run = simulate(config, reference, duration=20.0)
 print(run.states[-1, :2])  # final x and y position in meters
 ```
 
+## Example Simulation
+![Tracking Plots](./saved_outputs/tracking.png)
+![Tracking Video](./saved_outputs/trajectory.gif)
