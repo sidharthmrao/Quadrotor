@@ -8,7 +8,14 @@ REQUIRED_SETTINGS = frozenset(key for key in vars(default) if key.isupper())
 
 
 def load(name="default", **overrides):
-    """Load a complete config and apply optional overrides for one run."""
+    """
+    Load a complete config and apply optional overrides for one run.
+
+    name: Config module name without the .py extension.
+    overrides: Setting names and values to use for this run.
+
+    Returns: An independent namespace containing the settings.
+    """
     if not name.isidentifier():
         raise ValueError(f"Expected a config name, got {name!r}")
     try:
